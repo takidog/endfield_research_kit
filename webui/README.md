@@ -313,6 +313,12 @@ Harvest cards keep alternate and mutation reward configurations separate;
 random rewards are not counted as guaranteed output. A plot is a source
 facility, not a consumed ingredient. Planting steps retain localized descriptions
 and raw parameters without interpreting their units or deriving harvest rates.
+Items with depot packing categories show a Warehouse packing card with capacity
+per item, localized categories and authored integrity-loss descriptions. Category
+names are searchable, and source-table disclosures work outside debug mode.
+Grouped item variants retain separate packing configurations; missing capacity
+or category definitions remain unresolved. The card does not assert a player's
+depot unlock state or invent fragility badges from category names.
 Item effects use the catalog's displayed data language; an unavailable Gameplay
 publication shows a retry state without hiding the catalog or its relationships.
 Rarity chips show only values present in the current dataset and subtype filters;

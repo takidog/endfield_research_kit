@@ -60,6 +60,22 @@ parameters retain their raw values: units, effective duration, yield rates and
 exclusive availability are not established by this join. Source disclosures
 on harvest and recipe cards are available outside debug mode. The absence of a
 supported source link does not mean an item is unobtainable.
+Warehouse packing is projected by `items/depot.py`: each item joins its
+`FactoryItemTable` row, and `deliverItemTypeList` joins
+`DomainDepotDeliverItemTypeTable` for `typeDesc` and `fragileDesc`.
+`Data/LuaScripts/UI/Panels/DomainDepotGoodsPack/DomainDepotGoodsPackCtrl.lua`
+directly filters those category IDs in `_UpdatePackItemDataList`, copies
+`FactoryItemTable.value` into `m_itemValueGetter`, and calculates
+`sum(value * selected count)` in `_GetItemTotalValue`. `_RefreshValueDisplayNode`
+renders that total and the configured limit. This establishes `value` as the
+per-item packing capacity rather than the separate category `priceFactor`.
+These consumers were read from the installed Lua stream through AnimeStudio's
+Lua decoder; the builder continues to require only exported Tables.
+Category `fragileDesc` supplies the damage conditions verbatim, without deriving
+UI fragility badges. `DomainDepotGoodsTypeCtrl._InitItemTypeSelectNode` filters
+categories using the depot's current level configuration, so item eligibility
+does not prove a player's current unlocks. Search includes category names;
+limited-item groups preserve each original item's packing settings separately.
 Item-effect loading uses the catalog's displayed language without changing the
 entity pane's selected language or pending requests. Missing item-effect data
 leaves catalog details usable and shows a retry action.

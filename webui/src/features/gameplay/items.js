@@ -361,6 +361,23 @@
     }).join("");
   }
 
+  function renderDepotPacking(options) {
+    if (!options.length) return "";
+    const path = [wikiLabel("ui_domaindepot_mainpanel_title_father") || ui("Regional Development", "地區建設"),
+      wikiLabel("ui_domaindepot_mainpanel_title") || ui("Depot", "倉儲節點")].join(" / ");
+    return section(ui("Warehouse packing", "倉儲裝箱"), options.map((option) => `<article class="gameplay-skill-card gameplay-items-depot">
+      <h4>${esc(path)}</h4>
+      ${options.length > 1 ? `<p>${itemLink(option.item)}</p>` : ""}
+      <p>${esc(ui("Capacity per item", "每件容量"))}: <strong>${Number.isFinite(option.capacityPerItem)
+        ? esc(ui(`${number(option.capacityPerItem)} points`, `${number(option.capacityPerItem)} 點`))
+        : esc(ui("Not resolved", "尚未解析"))}</strong></p>
+      <ul>${option.categories.map((category) => `<li><strong>${esc(category.resolved ? category.title
+        : ui(`Unresolved type (${category.id})`, `未解析類型（${category.id}）`))}</strong>${category.damageDescription ? `：${richText(category.damageDescription)}` : ""}</li>`).join("")}</ul>
+      <p>${esc(ui("Available categories depend on the depot's unlock state.", "可選類型依倉儲節點的解鎖狀態而定。"))}</p>
+      ${sourceLinks(option.sources, false)}
+    </article>`).join(""));
+  }
+
   function renderItemConnections(row) {
     const shops = groupShopListings(row.shops);
     const harvestSources = row.harvestSources || [];
@@ -369,6 +386,7 @@
     html += section(ui("Plot harvest outputs", "此田塊的收穫產物"), renderHarvests(harvestOutputs), harvestOutputs.length);
     html += section(ui("Crafting sources", "製作來源"), recipeRefs(row.producedBy, true), row.producedBy.length);
     html += section(ui("Processing and crafting uses", "加工與合成用途"), recipeRefs(row.usedBy, false), row.usedBy.length);
+    html += renderDepotPacking(row.depotPacking || []);
     if (shops.length) html += `<details class="gameplay-items-section gameplay-items-shop-section"><summary>${esc(ui("Configured shop listings", "商店配置"))} <span>(${number(shops.length)})</span></summary>${shops.map(renderShop).join("")}</details>`;
     html += section(ui("Upgrades and other uses", "升级与其他用途"), renderUses(row.upgrades), row.upgrades.length);
     return html;

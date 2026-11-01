@@ -36,7 +36,8 @@ def group_limited_items(items: dict[str, dict[str, Any]],
         originals = [items[key] for key in ids]
         group = {**originals[0], "aliases": ids, "itemVariants": originals}
         for field in ("producedBy", "usedBy", "shops", "upgrades", "buildingIds",
-                      "buildingDimensions", "outputReferences", "sources", "tags", "harvestSources", "harvestOutputs"):
+                      "buildingDimensions", "outputReferences", "sources", "tags", "harvestSources", "harvestOutputs",
+                      "depotPacking"):
             values = []
             for row in originals:
                 for value in row.get(field, []):

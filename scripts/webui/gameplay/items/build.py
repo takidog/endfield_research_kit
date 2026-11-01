@@ -17,6 +17,7 @@ from typing import Any
 from scripts.common import require_export_layout, write_json
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout
+from scripts.webui.gameplay.items.depot import build_depot_packing
 from scripts.webui.gameplay.items.icons import load_icons
 from scripts.webui.gameplay.items.limited_items import group_limited_items
 from scripts.webui.gameplay.items.medals import group_medals
@@ -42,6 +43,7 @@ TABLE_NAMES = (
     "FactoryBoxValveTable", "FactoryLiquidConnectorTable", "FactoryLiquidRouterTable",
     "FactoryFluidValveTable",
     "PlantingDataTable", "PlantingStepConstTable", "RewardSoilTable", "CropObtainWayTable",
+    "DomainDepotDeliverItemTypeTable",
 )
 BOUNDARY = (
     "Stored table configuration and exact identifier joins. Recipe groups retain their "
@@ -152,7 +154,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "obtainWayIds": row.get("obtainWayIds", []),
             "outputReferences": [item_ref(value) for value in row.get("outcomeItemIds", [])],
             "factory": factory, "producedBy": [], "usedBy": [], "shops": [], "upgrades": [],
-            "harvestSources": [], "harvestOutputs": [],
+            "harvestSources": [], "harvestOutputs": [], "depotPacking": [],
             "buildingIds": [], "buildingDimensions": [], "sources": [source("ItemTable", key)], "tags": [],
         }
         if factory is not None:
@@ -406,6 +408,13 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "title": item_ref(target_id)["title"], "sources": [source("FactoryManualCraftUpgradeTable", key)],
         }, "FactoryManualCraftUpgradeTable", key)
 
+    packing, packing_unresolved = build_depot_packing(
+        tables, item_ref, lambda value: localized(value, texts), source)
+    unresolved.extend(packing_unresolved)
+    for item_id, options in packing.items():
+        items[item_id]["depotPacking"] = options
+        items[item_id]["sources"].extend(options[0]["sources"])
+
     planting_links, planting_unresolved = build_planting_links(
         tables, item_ref, lambda value: localized(value, texts), source)
     unresolved.extend(planting_unresolved)
@@ -510,6 +519,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
         "labels": {key: localized(table("TextTable").get(key), texts) for key in (
             "ui_wiki_building_usable_formula", "ui_wiki_building_usable_func",
             "ui_wiki_item_part_formula", "ui_wiki_fac_tree_activity_foluma",
+            "ui_domaindepot_mainpanel_title_father", "ui_domaindepot_mainpanel_title",
         )},
         "stats": {"items": len(items), "recipes": len(recipes), "machines": len(machines),
                   "sourceItems": item_count, "medalGroups": sum("medalLevels" in row for row in items.values()),
@@ -557,8 +567,11 @@ def publish(catalog: dict[str, Any], language: str, out_dir: Path, inputs: list[
                 summary["buildingIds"] = row["buildingIds"]
                 summary["counts"] = {field: len(row.get(field, [])) for field in (
                     "producedBy", "usedBy", "shops", "upgrades", "harvestSources", "harvestOutputs")}
-                summary["relatedTerms"] = sorted({value for link in row.get("harvestSources", []) + row.get("harvestOutputs", [])
-                    for ref in link["soilItems"] + link["outputs"] for value in (ref["id"], ref["title"])})
+                related_terms = {value for link in row.get("harvestSources", []) + row.get("harvestOutputs", [])
+                    for ref in link["soilItems"] + link["outputs"] for value in (ref["id"], ref["title"])}
+                related_terms.update(category["title"] for option in row.get("depotPacking", [])
+                                     for category in option["categories"] if category["resolved"])
+                summary["relatedTerms"] = sorted(related_terms)
                 if row.get("medalLevels"):
                     summary["medalLevelCount"] = len({str(tier["level"]) for tier in row["medalLevels"]})
                     summary["medalIcons"] = [
