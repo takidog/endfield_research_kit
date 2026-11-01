@@ -31,7 +31,9 @@
     factory_item: ui("Production material", "生产物料"), craftable: ui("Recipe output", "配方产物"),
     ingredient: ui("Recipe ingredient", "配方原料"), shop_reward: ui("Shop listing", "商店配置"),
     other_uses: ui("Other linked uses", "其他用途引用"), building_item: ui("Building item", "建筑物品"),
-    no_source_link: ui("No linked recipe or shop", "未关联配方或商店"),
+    no_source_link: ui("No linked supported source", "未連結已支援的來源"),
+    harvested: ui("Harvested from plots", "田塊收穫"),
+    planting_source: ui("Planting source", "種植來源設施"),
     machine: ui("Machine crafting", "由设备制造"), hub: ui("Infrastructure equipment", "制作设备的配方"),
     manual: ui("Manual crafting", "简易制造"), has_recipes: ui("Has recipes", "含配方"),
     needs_power: ui("Requires power", "需要供电"),
@@ -144,10 +146,10 @@
     return `<span class="gameplay-items-badge">${esc(ui(`Configured ${percent}% price: ${number(amount)}`, `配置${percent / 10}折：${number(amount)}`))}</span>`;
   }
 
-  function sourceLinks(rows = []) {
+  function sourceLinks(rows = [], technical = true) {
     const unique = [...new Map(rows.map((row) => [`${row.table}:${row.row}:${row.field || ""}`, row])).values()];
     if (!unique.length) return "";
-    return `<details class="gameplay-items-sources gameplay-items-technical"><summary>${esc(ui("Source tables", "源数据表"))} (${unique.length})</summary><ul>${unique.map((row) => {
+    return `<details class="gameplay-items-sources${technical ? " gameplay-items-technical" : ""}"><summary>${esc(ui("Source tables", "核對依據：來源表與欄位"))} (${unique.length})</summary><ul>${unique.map((row) => {
       const href = W.dataPageUrl({ store: "loose", group: "Table", name: `${row.table}.json` });
       return `<li><a href="${esc(href)}">${esc(row.table)}.json</a> · <code>${esc(row.row)}${row.field ? `.${esc(row.field)}` : ""}</code></li>`;
     }).join("")}</ul></details>`;
@@ -231,7 +233,7 @@
       const recipe = entry?.recipeVariants ? entry.recipeVariants.find((variant) => variant.id === row.id) : entry;
       if (!recipe) throw new Error(`${ui("Missing published recipe", "缺少已发布配方")}: ${row.id}`);
       return renderMachineRecipe({ ...row, ...recipe }, true, { catalogLayout: true })
-        + (produced ? recipeConfiguration(recipe) : "");
+        + (produced ? recipeConfiguration(recipe) : "") + sourceLinks(recipe.sources, false);
     }).join("")}</div>`;
   }
 
@@ -336,10 +338,37 @@
     return html;
   }
 
+  function renderHarvests(rows) {
+    return rows.map((row) => {
+      const title = row.mutation ? ui("Mutation reward (conditional)", "變異收穫（條件式）")
+        : row.rewardFields.length === 1 && row.rewardFields[0] === "newRewardId"
+          ? ui("Alternate harvest (condition unverified)", "另一組收穫配置（條件未驗證）")
+          : ui("Configured harvest", "收穫配置");
+      const soils = row.soilItems.length ? row.soilItems.map(itemLink).join(" · ") : esc(row.title);
+      const stages = row.steps.map((step) => `${step.title}: ${step.description}`).join("\n");
+      return `<article class="gameplay-skill-card">
+        <h4>${esc(title)} · ${soils}</h4>
+        <p>${esc(ui("Fixed rewards", "固定收穫"))}: ${row.outputs.map(itemBundle).join(" + ")}</p>
+        <p>${esc(ui("The plot is the source facility, not an ingredient consumed per harvest. Reward variants are separate and must not be added together.", "田塊是來源設施，不代表每次收穫消耗一塊。不同獎勵配置分開列示，不可相加。"))}</p>
+        ${row.hasRandomRewards ? `<p>${esc(ui("Random rewards also exist; they are not counted as guaranteed outputs.", "另有隨機獎勵，未計入固定產量。"))}</p>` : ""}
+        ${stages ? `<p>${esc(stages).replace(/\n/g, "<br>")}</p>` : ""}
+        ${properties({ rewardFields: row.rewardFields, rewardId: row.rewardId,
+          ...row.configuration, obtainHints: row.obtainHints,
+          plantingSteps: row.steps, randomRewards: row.randomRewards },
+          ui("Planting configuration (parameter units not verified)", "種植配置（參數單位尚未驗證）"))}
+        ${sourceLinks(row.sources, false)}
+      </article>`;
+    }).join("");
+  }
+
   function renderItemConnections(row) {
     const shops = groupShopListings(row.shops);
-    let html = section(ui("Produced by", "制作来源"), recipeRefs(row.producedBy, true), row.producedBy.length);
-    html += section(wikiLabel("ui_wiki_item_part_formula"), recipeRefs(row.usedBy, false), row.usedBy.length);
+    const harvestSources = row.harvestSources || [];
+    const harvestOutputs = row.harvestOutputs || [];
+    let html = section(ui("Harvest sources", "田塊收穫來源"), renderHarvests(harvestSources), harvestSources.length);
+    html += section(ui("Plot harvest outputs", "此田塊的收穫產物"), renderHarvests(harvestOutputs), harvestOutputs.length);
+    html += section(ui("Crafting sources", "製作來源"), recipeRefs(row.producedBy, true), row.producedBy.length);
+    html += section(ui("Processing and crafting uses", "加工與合成用途"), recipeRefs(row.usedBy, false), row.usedBy.length);
     if (shops.length) html += `<details class="gameplay-items-section gameplay-items-shop-section"><summary>${esc(ui("Configured shop listings", "商店配置"))} <span>(${number(shops.length)})</span></summary>${shops.map(renderShop).join("")}</details>`;
     html += section(ui("Upgrades and other uses", "升级与其他用途"), renderUses(row.upgrades), row.upgrades.length);
     return html;
@@ -624,6 +653,7 @@
       ...row.buildings.flatMap((building) => [building.id, building.title, building.description]),
       ...row.buildingCategories.map((category) => `${category.id} ${category.title}`),
       ...(row.aliases || []),
+      ...(row.relatedTerms || []),
       ...(row.categories || []).map((category) => `${category.id} ${category.title}`),
       ...row.tags.map(tagLabel), ...row.sources.map((source) => `${source.table}.json ${source.row}`),
     ].filter(Boolean).join("\n");
@@ -645,7 +675,7 @@
       title: (row) => itemListGroup(row).title,
       icon: (row) => iconHtml(itemListGroup(row).iconId),
       renderRow: (row) => {
-      const subtitle = row.kind === "items" ? (row.medalLevelCount ? `${row.typeName} · ${(row.categories || []).map((category) => category.title).join(" · ")} · ${row.medalLevelCount} ${ui("tiers", "个等级")}` : `${row.typeName} · ${ui("Recipe sources", "制作来源")} ${row.counts.producedBy} · ${ui("Uses", "用途")} ${row.counts.usedBy + row.counts.upgrades}`)
+      const subtitle = row.kind === "items" ? (row.medalLevelCount ? `${row.typeName} · ${(row.categories || []).map((category) => category.title).join(" · ")} · ${row.medalLevelCount} ${ui("tiers", "个等级")}` : `${row.typeName} · ${ui("Sources", "來源")} ${row.counts.producedBy + row.counts.shops + (row.counts.harvestSources || 0)} · ${ui("Uses", "用途")} ${row.counts.usedBy + row.counts.upgrades + (row.counts.harvestOutputs || 0)}`)
         : `${(row.categories || []).map((category) => category.title).join(" · ") || ui("Uncategorized", "未分类")}${row.recipeCount ? ` · ${ui("Recipes", "配方")} ${row.recipeCount}` : ""}`;
       const key = entryKey(row);
       return `<button type="button" class="gameplay-items-row${key === state.selectedId ? " selected" : ""}" data-gameplay-items-select="${esc(key)}" aria-pressed="${key === state.selectedId}">${rowIcon(row, "gameplay-items-icon-list")}<span class="gameplay-items-row-text"><strong>${esc(row.title)} ${W.updateBadges.html("gameplay", key)}</strong><span>${esc(subtitle)}</span><code>${esc(row.id)}</code></span></button>`;

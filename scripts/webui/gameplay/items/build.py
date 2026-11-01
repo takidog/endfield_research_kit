@@ -21,6 +21,7 @@ from scripts.webui.gameplay.items.icons import load_icons
 from scripts.webui.gameplay.items.limited_items import group_limited_items
 from scripts.webui.gameplay.items.medals import group_medals
 from scripts.webui.gameplay.items.recipes import group_recipes
+from scripts.webui.gameplay.items.planting import build_planting_links
 
 
 SCHEMA = "endfield.gameplay-items.v1"
@@ -40,6 +41,7 @@ TABLE_NAMES = (
     "FactoryItem2LogisticIdTable", "FactoryGridConnecterTable", "FactoryGridRouterTable",
     "FactoryBoxValveTable", "FactoryLiquidConnectorTable", "FactoryLiquidRouterTable",
     "FactoryFluidValveTable",
+    "PlantingDataTable", "PlantingStepConstTable", "RewardSoilTable", "CropObtainWayTable",
 )
 BOUNDARY = (
     "Stored table configuration and exact identifier joins. Recipe groups retain their "
@@ -150,6 +152,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "obtainWayIds": row.get("obtainWayIds", []),
             "outputReferences": [item_ref(value) for value in row.get("outcomeItemIds", [])],
             "factory": factory, "producedBy": [], "usedBy": [], "shops": [], "upgrades": [],
+            "harvestSources": [], "harvestOutputs": [],
             "buildingIds": [], "buildingDimensions": [], "sources": [source("ItemTable", key)], "tags": [],
         }
         if factory is not None:
@@ -403,12 +406,26 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "title": item_ref(target_id)["title"], "sources": [source("FactoryManualCraftUpgradeTable", key)],
         }, "FactoryManualCraftUpgradeTable", key)
 
+    planting_links, planting_unresolved = build_planting_links(
+        tables, item_ref, lambda value: localized(value, texts), source)
+    unresolved.extend(planting_unresolved)
+    for link in planting_links:
+        for ref in link["outputs"]:
+            if ref["id"] in items:
+                items[ref["id"]]["harvestSources"].append(link)
+                items[ref["id"]]["sources"].extend(link["sources"])
+        for ref in link["soilItems"]:
+            if ref["id"] in items:
+                items[ref["id"]]["harvestOutputs"].append(link)
+                items[ref["id"]]["sources"].extend(link["sources"])
+
     for row in items.values():
         for field, tag in (("producedBy", "craftable"), ("usedBy", "ingredient"), ("shops", "shop_reward"),
-                           ("upgrades", "other_uses"), ("buildingIds", "building_item")):
+                           ("upgrades", "other_uses"), ("buildingIds", "building_item"),
+                           ("harvestSources", "harvested"), ("harvestOutputs", "planting_source")):
             if row[field]:
                 row["tags"].append(tag)
-        if not row["producedBy"] and not row["shops"]:
+        if not row["producedBy"] and not row["shops"] and not row["harvestSources"]:
             row["tags"].append("no_source_link")
     for row in machines.values():
         row["tags"] = (["has_recipes"] if row["recipes"] else []) + (["needs_power"] if row["needPower"] else [])
@@ -500,6 +517,8 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                   "craftableItems": sum(bool(row["producedBy"]) for row in items.values()),
                   "shopItemLinks": shop_listing_count, "shopsWithRandomRewards": random_shop_count,
                   "upgradeUseLinks": sum(len(row["upgrades"]) for row in items.values()),
+                  "plantingRoutes": len(planting_links),
+                  "harvestedItems": sum(bool(row["harvestSources"]) for row in items.values()),
                   "unresolvedReferences": len(unresolved)},
         "unresolvedReferences": unresolved,
     }
@@ -536,7 +555,10 @@ def publish(catalog: dict[str, Any], language: str, out_dir: Path, inputs: list[
             summary["description"] = row.get("description", "")
             if kind == "items":
                 summary["buildingIds"] = row["buildingIds"]
-                summary["counts"] = {field: len(row[field]) for field in ("producedBy", "usedBy", "shops", "upgrades")}
+                summary["counts"] = {field: len(row.get(field, [])) for field in (
+                    "producedBy", "usedBy", "shops", "upgrades", "harvestSources", "harvestOutputs")}
+                summary["relatedTerms"] = sorted({value for link in row.get("harvestSources", []) + row.get("harvestOutputs", [])
+                    for ref in link["soilItems"] + link["outputs"] for value in (ref["id"], ref["title"])})
                 if row.get("medalLevels"):
                     summary["medalLevelCount"] = len({str(tier["level"]) for tier in row["medalLevels"]})
                     summary["medalIcons"] = [

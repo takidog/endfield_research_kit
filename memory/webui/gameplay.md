@@ -45,6 +45,21 @@ item/building configuration disclosures to avoid repeated section headings.
 Crafting-source and ingredient-use cards reuse The Gameplay item catalog’s recipe summaries
 to display the full ingredient/output formula, including hub-crafted building
 items; no processing time is inferred for untimed manual/hub recipes.
+Planting provenance is owned by `scripts/webui/gameplay/items/planting.py`.
+`FactoryBuildingItemTable.buildingId` joins plot items to `PlantingDataTable`
+rows; their explicit `rewardId`, `newRewardId` and enabled `mutationRewardId`
+join `RewardSoilTable`. Positive fixed `itemBundles` supply both main crops
+and byproducts, with reverse links from each item to the plot and from the plot
+to its outputs. Identical normal reward IDs are deduplicated; alternate and
+mutation rewards remain separate configurations, not additive output or proof
+of runtime branch selection. Random bundles remain raw conditional evidence.
+`CropObtainWayTable` adds hints only when both its plot and crop IDs match;
+its soil quantity is not interpreted as a per-harvest consumption cost.
+`PlantingStepConstTable` supplies step labels and descriptions, while planting
+parameters retain their raw values: units, effective duration, yield rates and
+exclusive availability are not established by this join. Source disclosures
+on harvest and recipe cards are available outside debug mode. The absence of a
+supported source link does not mean an item is unobtainable.
 Item-effect loading uses the catalog's displayed language without changing the
 entity pane's selected language or pending requests. Missing item-effect data
 leaves catalog details usable and shows a retry action.

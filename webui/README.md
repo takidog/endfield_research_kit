@@ -304,6 +304,15 @@ expand component production ingredients, totals or time.
 Items uses the complete Gameplay item catalog, adding the matching Gameplay
 publication's AP recovery, use effects, action blackboards, chest rewards,
 Story wiki links and optional asset gallery.
+Item details show plot harvest sources and quantities, while plot details link
+back to their harvest outputs. Search includes the linked plot and crop names
+and IDs. Processing and crafting uses retain their full ingredient/output
+formulas and configured times. Harvest and recipe cards expose source-table,
+row and field disclosures without requiring debug mode.
+Harvest cards keep alternate and mutation reward configurations separate;
+random rewards are not counted as guaranteed output. A plot is a source
+facility, not a consumed ingredient. Planting steps retain localized descriptions
+and raw parameters without interpreting their units or deriving harvest rates.
 Item effects use the catalog's displayed data language; an unavailable Gameplay
 publication shows a retry state without hiding the catalog or its relationships.
 Rarity chips show only values present in the current dataset and subtype filters;
