@@ -37,7 +37,7 @@ def group_limited_items(items: dict[str, dict[str, Any]],
         group = {**originals[0], "aliases": ids, "itemVariants": originals}
         for field in ("producedBy", "usedBy", "shops", "upgrades", "buildingIds",
                       "buildingDimensions", "outputReferences", "sources", "tags", "harvestSources", "harvestOutputs",
-                      "depotPacking"):
+                      "depotPacking", "innDishUses", "innDishSources", "innRecipeUnlocks"):
             values = []
             for row in originals:
                 for value in row.get(field, []):
@@ -45,7 +45,7 @@ def group_limited_items(items: dict[str, dict[str, Any]],
                         values.append(value)
             group[field] = values
         group["tags"] = [tag for tag in group["tags"] if tag != "no_source_link"]
-        if not group["producedBy"] and not group["shops"] and not group["harvestSources"]:
+        if not group["producedBy"] and not group["shops"] and not group["harvestSources"] and not group["innDishSources"]:
             group["tags"].append("no_source_link")
         group["sources"].extend({"table": "LTItemTable", "row": key, "field": "itemId"}
                                 for key in members)

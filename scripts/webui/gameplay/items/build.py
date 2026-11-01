@@ -19,6 +19,7 @@ from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout
 from scripts.webui.gameplay.items.depot import build_depot_packing
 from scripts.webui.gameplay.items.icons import load_icons
+from scripts.webui.gameplay.items.inn import build_inn_dishes
 from scripts.webui.gameplay.items.limited_items import group_limited_items
 from scripts.webui.gameplay.items.medals import group_medals
 from scripts.webui.gameplay.items.recipes import group_recipes
@@ -44,6 +45,7 @@ TABLE_NAMES = (
     "FactoryFluidValveTable",
     "PlantingDataTable", "PlantingStepConstTable", "RewardSoilTable", "CropObtainWayTable",
     "DomainDepotDeliverItemTypeTable",
+    "InnDishTable", "InnDishCategoryTable", "InnTopicTable",
 )
 BOUNDARY = (
     "Stored table configuration and exact identifier joins. Recipe groups retain their "
@@ -155,6 +157,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "outputReferences": [item_ref(value) for value in row.get("outcomeItemIds", [])],
             "factory": factory, "producedBy": [], "usedBy": [], "shops": [], "upgrades": [],
             "harvestSources": [], "harvestOutputs": [], "depotPacking": [],
+            "innDishUses": [], "innDishSources": [], "innRecipeUnlocks": [],
             "buildingIds": [], "buildingDimensions": [], "sources": [source("ItemTable", key)], "tags": [],
         }
         if factory is not None:
@@ -408,6 +411,19 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "title": item_ref(target_id)["title"], "sources": [source("FactoryManualCraftUpgradeTable", key)],
         }, "FactoryManualCraftUpgradeTable", key)
 
+    inn_dishes, inn_unresolved = build_inn_dishes(
+        tables, item_ref, lambda value: localized(value, texts), source)
+    unresolved.extend(inn_unresolved)
+    for dish in inn_dishes:
+        links = [(dish["dish"]["id"], "innDishSources")]
+        links.extend((item_id, "innDishUses") for item_id in {ref["id"] for ref in dish["ingredients"]})
+        if dish["recipeItem"]:
+            links.append((dish["recipeItem"]["id"], "innRecipeUnlocks"))
+        for item_id, field in links:
+            if item_id in items:
+                items[item_id][field].append(dish)
+                items[item_id]["sources"].extend(dish["sources"])
+
     packing, packing_unresolved = build_depot_packing(
         tables, item_ref, lambda value: localized(value, texts), source)
     unresolved.extend(packing_unresolved)
@@ -431,10 +447,12 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
     for row in items.values():
         for field, tag in (("producedBy", "craftable"), ("usedBy", "ingredient"), ("shops", "shop_reward"),
                            ("upgrades", "other_uses"), ("buildingIds", "building_item"),
-                           ("harvestSources", "harvested"), ("harvestOutputs", "planting_source")):
+                           ("harvestSources", "harvested"), ("harvestOutputs", "planting_source"),
+                           ("innDishUses", "inn_ingredient"), ("innDishSources", "inn_dish"),
+                           ("innRecipeUnlocks", "inn_recipe")):
             if row[field]:
                 row["tags"].append(tag)
-        if not row["producedBy"] and not row["shops"] and not row["harvestSources"]:
+        if not row["producedBy"] and not row["shops"] and not row["harvestSources"] and not row["innDishSources"]:
             row["tags"].append("no_source_link")
     for row in machines.values():
         row["tags"] = (["has_recipes"] if row["recipes"] else []) + (["needs_power"] if row["needPower"] else [])
@@ -529,6 +547,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                   "upgradeUseLinks": sum(len(row["upgrades"]) for row in items.values()),
                   "plantingRoutes": len(planting_links),
                   "harvestedItems": sum(bool(row["harvestSources"]) for row in items.values()),
+                  "innDishRecipes": len(inn_dishes),
                   "unresolvedReferences": len(unresolved)},
         "unresolvedReferences": unresolved,
     }
@@ -566,11 +585,15 @@ def publish(catalog: dict[str, Any], language: str, out_dir: Path, inputs: list[
             if kind == "items":
                 summary["buildingIds"] = row["buildingIds"]
                 summary["counts"] = {field: len(row.get(field, [])) for field in (
-                    "producedBy", "usedBy", "shops", "upgrades", "harvestSources", "harvestOutputs")}
+                    "producedBy", "usedBy", "shops", "upgrades", "harvestSources", "harvestOutputs",
+                    "innDishUses", "innDishSources", "innRecipeUnlocks")}
                 related_terms = {value for link in row.get("harvestSources", []) + row.get("harvestOutputs", [])
                     for ref in link["soilItems"] + link["outputs"] for value in (ref["id"], ref["title"])}
                 related_terms.update(category["title"] for option in row.get("depotPacking", [])
                                      for category in option["categories"] if category["resolved"])
+                for dish in row.get("innDishUses", []) + row.get("innDishSources", []) + row.get("innRecipeUnlocks", []):
+                    for ref in [dish["dish"], *dish["ingredients"], *([dish["recipeItem"]] if dish["recipeItem"] else [])]:
+                        related_terms.update((ref["id"], ref["title"]))
                 summary["relatedTerms"] = sorted(related_terms)
                 if row.get("medalLevels"):
                     summary["medalLevelCount"] = len({str(tier["level"]) for tier in row["medalLevels"]})

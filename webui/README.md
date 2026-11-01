@@ -319,6 +319,12 @@ names are searchable, and source-table disclosures work outside debug mode.
 Grouped item variants retain separate packing configurations; missing capacity
 or category definitions remain unresolved. The card does not assert a player's
 depot unlock state or invent fragility badges from category names.
+Inn ingredients show the dishes using them, dishes show their cooking inputs,
+and recipe items link to their dishes. Cards retain ingredient quantities,
+one-dish output, configured base cooking seconds, recipe links and authored
+level/topic unlock settings. Kitchen and rush modifiers are excluded; current
+availability is not inferred. Dish names, ingredients and recipe names are
+searchable, and source-table evidence remains visible outside debug mode.
 Item effects use the catalog's displayed data language; an unavailable Gameplay
 publication shows a retry state without hiding the catalog or its relationships.
 Rarity chips show only values present in the current dataset and subtype filters;

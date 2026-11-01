@@ -76,6 +76,21 @@ UI fragility badges. `DomainDepotGoodsTypeCtrl._InitItemTypeSelectNode` filters
 categories using the depot's current level configuration, so item eligibility
 does not prove a player's current unlocks. Search includes category names;
 limited-item groups preserve each original item's packing settings separately.
+Inn dish links are owned by `items/inn.py`. `InnDishTable.ingredient` and its
+parallel `ingredientNum` array define inputs; `id` joins the output ItemTable
+row, `recipeId` the recipe item, `category` InnDishCategoryTable and
+`unlockTopicId` InnTopicTable. Ingredient pages, dish pages and recipe-item pages
+retain reverse links and each authored level/topic/star unlock setting.
+The installed Lua consumer `InnUtils.getDishCraftInfo` pairs those inputs and
+explicitly emits `{ id = itemId, count = 1 }` as its outcome.
+`InnUtils.getDishCookTotalMs` returns `timeCost * 1000`, and
+`InnRecipeOverviewCell` displays the unmodified value with `s`
+when no kitchen is selected. These prove the single-dish formula and base
+seconds, not the kitchen/rush-adjusted result from `getDishRealCookSeconds`.
+Missing configured quantities remain unresolved instead of copying the UI's
+fallback of one. No drink recipe is synthesized from InnDrinkTable, which does
+not author ingredient arrays. The builder requires only the exported Tables;
+the selected Lua consumer was read through the in-memory AnimeStudio decoder.
 Item-effect loading uses the catalog's displayed language without changing the
 entity pane's selected language or pending requests. Missing item-effect data
 leaves catalog details usable and shows a retry action.
