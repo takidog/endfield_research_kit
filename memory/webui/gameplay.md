@@ -91,6 +91,20 @@ Missing configured quantities remain unresolved instead of copying the UI's
 fallback of one. No drink recipe is synthesized from InnDrinkTable, which does
 not author ingredient arrays. The builder requires only the exported Tables;
 the selected Lua consumer was read through the in-memory AnimeStudio decoder.
+Authored acquisition hints are owned by `items/acquisition.py`:
+`ItemTable.obtainWayIds` joins `SystemJumpTable.desc` and preserves its parsed
+phase arguments. The Shop consumer (`ShopCtrl.OnCreate`, `InitShopTabs`) opens
+`shopGroupId` and initially selects `shopId`; item listings retain exact-tab
+versus same-group matches. Thus the inn merchant hint names 手不停 while
+`ShopGoodsTable` → `RewardTable.itemBundles` supplies each configured purchase.
+`InnGoodsRandomTable` contributes raw level/tag/group/weight selection settings,
+not a guarantee of current stock. Map acquisition hints can be shared across
+items: `resourceItemId` is navigation data, not a complete box-content list.
+`DialogTextTable.dlg_f1m36_9_008` has actor `e12m1innstaff1` saying 小聰明 will
+cover her absence. `NpcTemplateGroupTable` plus its TextTable name keys identifies
+these two speakers as 手不停 and 小聰明. This proves a substitute-staff dialogue,
+not 小聰明's purchase interaction or identical inventory; that binding remains
+unresolved and must not be inferred from the dialogue or similar names.
 Item-effect loading uses the catalog's displayed language without changing the
 entity pane's selected language or pending requests. Missing item-effect data
 leaves catalog details usable and shows a retry action.

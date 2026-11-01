@@ -82,7 +82,7 @@ def group_medals(items: dict[str, dict[str, Any]], tables: dict[str, dict[str, A
             if source not in group["sources"]:
                 group["sources"].append(source)
         for field in ("producedBy", "usedBy", "shops", "upgrades", "buildingIds",
-                      "buildingDimensions", "outputReferences", "sources"):
+                      "buildingDimensions", "outputReferences", "sources", "obtainWays"):
             values = [value for level in levels for value in level["item"][field]]
             group[field] = (group["sources"] + values) if field == "sources" else values
         for item_id in ids:

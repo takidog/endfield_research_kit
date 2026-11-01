@@ -17,6 +17,7 @@ from typing import Any
 from scripts.common import require_export_layout, write_json
 from scripts.repo_paths import REPO_ROOT
 from scripts.source_paths import ExportLayout
+from scripts.webui.gameplay.items.acquisition import build_obtain_ways, obtain_ways_for_shop
 from scripts.webui.gameplay.items.depot import build_depot_packing
 from scripts.webui.gameplay.items.icons import load_icons
 from scripts.webui.gameplay.items.inn import build_inn_dishes
@@ -45,7 +46,7 @@ TABLE_NAMES = (
     "FactoryFluidValveTable",
     "PlantingDataTable", "PlantingStepConstTable", "RewardSoilTable", "CropObtainWayTable",
     "DomainDepotDeliverItemTypeTable",
-    "InnDishTable", "InnDishCategoryTable", "InnTopicTable",
+    "InnDishTable", "InnDishCategoryTable", "InnTopicTable", "InnGoodsRandomTable", "SystemJumpTable",
 )
 BOUNDARY = (
     "Stored table configuration and exact identifier joins. Recipe groups retain their "
@@ -92,6 +93,9 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
 
     def table(name: str) -> dict[str, Any]:
         return tables.get(name, {})
+
+    obtain_ways, missing_obtain_ways = build_obtain_ways(tables, lambda value: localized(value, texts))
+    unresolved.extend(missing_obtain_ways)
 
     # Several internal item types share a displayed category. Give that union
     # one stable representative while retaining each item's original type.
@@ -154,6 +158,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             "stackLimit": row.get("maxStackCount"),
             "backpackStackLimit": row.get("maxBackpackStackCount"),
             "obtainWayIds": row.get("obtainWayIds", []),
+            "obtainWays": obtain_ways.get(key, []),
             "outputReferences": [item_ref(value) for value in row.get("outcomeItemIds", [])],
             "factory": factory, "producedBy": [], "usedBy": [], "shops": [], "upgrades": [],
             "harvestSources": [], "harvestOutputs": [], "depotPacking": [],
@@ -346,7 +351,8 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
         bundles = [item_ref(entry.get("id"), entry.get("count")) for entry in reward.get("itemBundles", [])
                    if _positive(entry.get("count"))]
         listing = {
-            "id": key, "shopId": shop_id, "shopName": localized(shop.get("shopName"), texts) or shop_id,
+            "id": key, "shopId": shop_id, "shopGroupId": group_id,
+            "shopName": localized(shop.get("shopName"), texts) or shop_id,
             "shopGroupName": localized(shop_group.get("shopGroupName"), texts) or group_id,
             "rewardId": reward_id, "currency": item_ref(goods.get("moneyId")), "price": goods.get("price"),
             "cnDiscount": goods.get("cnDiscount"), "limitCount": goods.get("limitCount"),
@@ -361,8 +367,17 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                 + ([source("ShopTable", shop_id)] if shop else [])
                 + ([source("ShopGroupTable", group_id)] if shop_group else []),
         }
+        inn_selection = table("InnGoodsRandomTable").get(key)
+        if isinstance(inn_selection, dict) and inn_selection.get("goodsId") == key:
+            selection_source = source("InnGoodsRandomTable", key, "goodsId, innLevelRange, randomTag, randomGroupId, weight")
+            listing["innSelection"] = {"levelRange": inn_selection.get("innLevelRange", []),
+                                       "tag": inn_selection.get("randomTag", ""),
+                                       "randomGroupId": inn_selection.get("randomGroupId", ""),
+                                       "weight": inn_selection.get("weight"), "sources": [selection_source]}
+            listing["sources"].append(selection_source)
         for bundle in bundles:
-            append_item(bundle["id"], "shops", {**listing, "count": bundle["count"]}, "ShopGoodsTable", key)
+            ways = obtain_ways_for_shop(obtain_ways.get(bundle["id"], []), shop_id, group_id, table("ShopGroupTable"))
+            append_item(bundle["id"], "shops", {**listing, "count": bundle["count"], "obtainWays": ways}, "ShopGoodsTable", key)
             shop_listing_count += 1
         currency_id = str(goods.get("moneyId", ""))
         if currency_id and _positive(goods.get("price")):
@@ -452,7 +467,8 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
                            ("innRecipeUnlocks", "inn_recipe")):
             if row[field]:
                 row["tags"].append(tag)
-        if not row["producedBy"] and not row["shops"] and not row["harvestSources"] and not row["innDishSources"]:
+        if (not row["producedBy"] and not row["shops"] and not row["harvestSources"] and not row["innDishSources"]
+                and not any(way["resolved"] for way in row["obtainWays"])):
             row["tags"].append("no_source_link")
     for row in machines.values():
         row["tags"] = (["has_recipes"] if row["recipes"] else []) + (["needs_power"] if row["needPower"] else [])
@@ -468,7 +484,7 @@ def build_catalog(tables: dict[str, dict[str, Any]], texts: dict[str, Any]) -> d
             for child in value:
                 bind(child)
         elif isinstance(value, dict):
-            if "resolved" in value and "id" in value:
+            if "resolved" in value and (value.get("id") in items or value.get("id") in aliases):
                 value["catalogId"] = aliases.get(value["id"], value["id"])
             if value.get("targetKind") == "items":
                 value["targetCatalogId"] = aliases.get(value["targetId"], value["targetId"])
@@ -586,11 +602,16 @@ def publish(catalog: dict[str, Any], language: str, out_dir: Path, inputs: list[
                 summary["buildingIds"] = row["buildingIds"]
                 summary["counts"] = {field: len(row.get(field, [])) for field in (
                     "producedBy", "usedBy", "shops", "upgrades", "harvestSources", "harvestOutputs",
-                    "innDishUses", "innDishSources", "innRecipeUnlocks")}
+                    "innDishUses", "innDishSources", "innRecipeUnlocks", "obtainWays")}
                 related_terms = {value for link in row.get("harvestSources", []) + row.get("harvestOutputs", [])
                     for ref in link["soilItems"] + link["outputs"] for value in (ref["id"], ref["title"])}
                 related_terms.update(category["title"] for option in row.get("depotPacking", [])
                                      for category in option["categories"] if category["resolved"])
+                for way in row.get("obtainWays", []):
+                    if way.get("resolved"):
+                        related_terms.add(way["title"])
+                        related_terms.update(value for key, value in way.get("shop", {}).items()
+                                             if key in {"id", "title", "groupId", "groupTitle"} and value)
                 for dish in row.get("innDishUses", []) + row.get("innDishSources", []) + row.get("innRecipeUnlocks", []):
                     for ref in [dish["dish"], *dish["ingredients"], *([dish["recipeItem"]] if dish["recipeItem"] else [])]:
                         related_terms.update((ref["id"], ref["title"]))

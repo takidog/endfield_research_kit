@@ -266,16 +266,29 @@
 
   function renderShop(row) {
     const conditions = Object.values(row.conditions || {}).some((value) => Array.isArray(value) ? value.length : !!value);
+    const ways = row.obtainWays || [];
+    const sources = [...(row.sources || []), ...ways.flatMap((way) => way.sources || [])];
     return `<article class="gameplay-items-reference"><strong>${esc(row.shopGroupName)}${row.shopName !== row.shopGroupName ? ` · ${esc(row.shopName)}` : ""}</strong>
+      ${ways.map((way) => `<p>${richText(way.title)}${way.shopMatch === "shopGroup" ? ` · ${esc(ui("Another tab in the same shop group", "同一商店群組的其他頁籤"))}` : ""}</p>`).join("")}
       <div>${W.gameplayDetail.knownQuantity(row.count, row.quantityDataUnavailable) ? `${esc(ui("Configured quantity", "配置数量"))}: ${number(row.count)} · ` : ''}${esc(ui("Price", "价格"))}: ${number(row.price)} ${itemLink(row.currency)}</div>
       ${shopDiscounts(row, row.price)}
       ${row.currency?.id === 'item_spaceship_credit' ? `<small>${esc(ui('Actual price uses the server-provided discount.', '实际价格采用服务器下发的折扣。'))}</small>` : ''}
       ${row.goodsIds?.length > 1 ? `<div>${esc(ui("Grouped shop records", "合并商店记录"))}: ${number(row.goodsIds.length)}</div>` : ""}
       ${conditions ? badge(ui("Has unlock conditions", "有解锁条件")) : ""}${row.hasRandomRewards ? badge(ui("Also contains random rewards", "还含随机奖励")) : ""}
+      ${row.innSelection ? `<p>${esc(ui("Inn shop selection is subject to level and refresh configuration; this is not current stock.", "客棧商店受等級與刷新選取配置限制；此處不代表目前庫存。"))}</p>${properties({ innLevelRange: row.innSelection.levelRange, randomTag: row.innSelection.tag, randomGroupId: row.innSelection.randomGroupId, weight: row.innSelection.weight }, ui("Inn shop selection configuration", "客棧商品選取配置"))}` : ""}
       ${row.lockDescription ? `<p>${richText(row.lockDescription)}</p>` : ""}
       ${properties({ goodsId: row.goodsIds?.length > 1 ? row.goodsIds : row.id, limitCount: row.limitCount, limitCountRefreshType: row.limitCountRefreshType,
         cnDiscount: row.discountVariants || row.cnDiscount, shopRefreshType: row.shopRefreshType, shopRefreshCycleType: row.shopRefreshCycleType,
-        unlockConditions: row.conditions }, ui("Limits and conditions", "限购与条件"))}${sourceLinks(row.sources)}</article>`;
+        unlockConditions: row.conditions }, ui("Limits and conditions", "限购与条件"))}${sourceLinks(sources, false)}</article>`;
+  }
+
+  function renderObtainWays(rows) {
+    if (!rows.length) return "";
+    return `<p>${esc(ui("The game's acquisition hints; these do not establish current availability or complete drop contents.", "遊戲列出的取得提示；不代表目前可用或完整掉落內容。"))}</p><div class="gameplay-items-references">${rows.map((row) => `<article class="gameplay-items-reference gameplay-items-obtain-way">
+      <strong>${richText(row.title)}</strong>${!row.resolved ? ` ${badge(ui("Source not resolved", "來源未解析"))}` : ""}
+      ${row.shop?.resolved ? `<p>${esc(ui("Shop navigation", "商店跳轉"))}：${esc(row.shop.groupTitle)}${row.shop.title ? ` · ${esc(row.shop.title)}` : ""}</p>` : ""}
+      ${properties({ phaseId: row.phaseId, phaseArgs: row.phaseArgs, rawPhaseArgs: row.rawPhaseArgs, preJumpId: row.preJumpId, autoUseItemArg: row.autoUseItemArg }, ui("Authored navigation target", "遊戲跳轉配置"))}
+      ${sourceLinks(row.sources, false)}</article>`).join("")}</div>`;
   }
 
   function renderUses(rows) {
@@ -405,7 +418,9 @@
     const shops = groupShopListings(row.shops);
     const harvestSources = row.harvestSources || [];
     const harvestOutputs = row.harvestOutputs || [];
-    let html = section(ui("Harvest sources", "田塊收穫來源"), renderHarvests(harvestSources), harvestSources.length);
+    const obtainWays = row.obtainWays || [];
+    let html = section(ui("Acquisition hints", "取得提示"), renderObtainWays(obtainWays), obtainWays.length);
+    html += section(ui("Harvest sources", "田塊收穫來源"), renderHarvests(harvestSources), harvestSources.length);
     html += section(ui("Plot harvest outputs", "此田塊的收穫產物"), renderHarvests(harvestOutputs), harvestOutputs.length);
     html += section(ui("Crafting sources", "製作來源"), recipeRefs(row.producedBy, true), row.producedBy.length);
     html += section(ui("Processing and crafting uses", "加工與合成用途"), recipeRefs(row.usedBy, false), row.usedBy.length);

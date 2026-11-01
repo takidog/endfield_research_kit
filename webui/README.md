@@ -652,6 +652,12 @@ Gameplay items `labels` supplies localized building recipe/wiki headings from
 Recipe summaries include activity/gas requirements and original variants so item
 recipe lists display each referenced craft's own conditions.
 Currency purchase records show base prices, configured discounts and discounted prices, including an explicit no-discount label. Older publications missing discount fields show a refresh notice.
+Item acquisition hints show the game's localized obtain-way text and its
+authored navigation target with source-table links. Shop listings repeat a
+matching hint, distinguishing an exact shop tab from another tab in the same
+group. Hints and shop names are searchable. Shared map hints do not define box
+contents; inn level/tag/weight settings describe selection configuration rather
+than current inventory. Shop source disclosures are available outside debug mode.
 Item shop configurations are collapsed by default and show the deduplicated
 count; items with zero configurations omit the section. Matching configurations merge goods/reward record identities while
 retaining sources; shop identity, full rewards, prices, discounts, limits and
