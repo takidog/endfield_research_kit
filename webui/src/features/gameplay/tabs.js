@@ -3,7 +3,7 @@
 // on selection. Each renderer retains its own filters and detail layout.
 (() => {
   const W = window.WebUI;
-  const kinds = ["character", "weapon", "gem", "equipment", "item", "enemy", "stage", "activity"];
+  const kinds = ["character", "weapon", "gem", "equipment", "item", "archive", "enemy", "stage", "activity"];
   const catalogs = { item: "items" };
   let selected = "character";
   let token = 0;
@@ -17,6 +17,7 @@
 
   function label(kind) {
     const zh = String(window.WEBUI_UI_LOCALE || document.documentElement.lang || "zh").startsWith("zh");
+    if (kind === "archive") return zh ? "檔案庫" : "Archives";
     return (zh
       ? { character: "角色", weapon: "武器", gem: "基质", equipment: "装备", item: "物品", enemy: "敌人", stage: "战斗关卡", activity: "活动" }
       : { character: "Characters", weapon: "Weapons", gem: "Essences", equipment: "Equipment", item: "Items", enemy: "Enemies", stage: "Combat stages", activity: "Activities" })[kind];
@@ -27,7 +28,7 @@
     if (!root) return;
     const focused = root.contains(document.activeElement) ? document.activeElement.dataset.gameplayKind : "";
     root.innerHTML = kinds.map((kind) => {
-      const count = kind === "activity" ? W.gameplayActivities.count() : kind === "stage" ? W.battleStages?.count() : catalogs[kind] ? W.gameplayItems.count(catalogs[kind]) : W.gameplay.count(kind);
+      const count = kind === "archive" ? W.gameplayArchives?.count() : kind === "activity" ? W.gameplayActivities.count() : kind === "stage" ? W.battleStages?.count() : catalogs[kind] ? W.gameplayItems.count(catalogs[kind]) : W.gameplay.count(kind);
       return `<button type="button" class="page-mode-button${selected === kind ? " is-active" : ""}" data-gameplay-kind="${kind}" aria-pressed="${selected === kind}">${W.escapeHtml(label(kind))}${count == null ? "" : ` (${W.formatNumber(count)})`}</button>`;
     }).join("");
     root.setAttribute("aria-label", label("character") === "角色" ? "玩法数据集" : "Gameplay dataset");
@@ -40,11 +41,13 @@
     selected = readKind();
     const catalog = catalogs[selected];
     if (force) W.gameplay.invalidateItems();
-    document.querySelector("#gameplay-app").hidden = !!catalog || selected === "stage" || selected === "activity";
+    document.querySelector("#gameplay-app").hidden = !!catalog || selected === "stage" || selected === "activity" || selected === "archive";
+    document.querySelector("#gameplay-archives-app").hidden = selected !== "archive";
     document.querySelector("#gameplay-items-app").hidden = !catalog;
     document.querySelector("#battle-stages-app").hidden = selected !== "stage";
     document.querySelector("#activities-app").hidden = selected !== "activity";
     render();
+    if (selected === "archive") { await W.gameplayArchives.load(force); return; }
     const [data, catalogData, stageData] = await Promise.all([
       W.gameplay.load(force),
       W.gameplayItems.load(undefined, force, { render: false }),
@@ -69,7 +72,9 @@
       if (key.startsWith("item") || ["gameplay", "gameplayKind"].includes(key)) url.searchParams.delete(key);
     }
     url.searchParams.set("gameplayKind", kind);
-    if (kind === "activity") {
+    if (kind === "archive") {
+      if (id) url.searchParams.set("archive", id);
+    } else if (kind === "activity") {
       url.searchParams.delete("activityTable");
       if (id) url.searchParams.set("activity", id);
     } else if (kind === "stage") {

@@ -60,7 +60,7 @@ Data navigation is 解码 / Decoded, with the English heading Data Decoding.
 | Updates | `updates` | Exported game-data changes between two complete versions | `src/features/updates/index.js` |
 
 Gameplay's dataset bar contains Characters, Weapons, Essences, Equipment,
-Items, Enemies, Combat stages, and Activities, in that order. Items combines
+Items, Archives, Enemies, Combat stages, and Activities, in that order. Items combines
 items and buildings, with recipes and machine configuration in their details.
 Activities and Combat stages have their own catalog renderers within Gameplay.
 The top-level Characters page owns identity and appearance recovery; Gameplay's
@@ -93,7 +93,8 @@ routes and selection parameter aliases are not supported.
 | `?activity=` | ActivityTable row ID in Gameplay’s Activities subpage (`?gameplayKind=activity#gameplay`); legacy `#activities` links normalize to this route and `activityTable` is ignored |
 | `?asset=` | Assets entry by relative path |
 | `?audio=` + `?audioKind=` | Audio record (`events` or a media shard) |
-| `?gameplayKind=` + `?gameplay=` | Gameplay dataset (`character`, `weapon`, `gem`, `equipment`, `item`, `enemy`, `stage`, `activity`) and selected record. Items uses `items:<id>` or `machines:<id>` for a building without a published item; other entities use `<kind>:<id>`. |
+| `?gameplayKind=` + `?gameplay=` | Gameplay dataset (`character`, `weapon`, `gem`, `equipment`, `item`, `archive`, `enemy`, `stage`, `activity`) and selected record. Items uses `items:<id>` or `machines:<id>` for a building without a published item; other entities use `<kind>:<id>`. |
+| `?gameplayKind=archive&archive=`, `?archiveQ=`, `?archiveCategory=` | PRTS archive group (also accepts an entry/content ID), full-text search and category. Loads the selected language's archive index and selected detail shard; retains source table/row/field and input hashes. |
 | `?itemQ=`, repeated `?itemType=` / `?itemCategory=` / `?itemBuilding=` / `?itemTag=` / `?itemUpdate=`, `?itemSort=` | Items search, type, medal category, building category, relationship, version filters, sort. |
 | `?inspectDataset=` + `?inspect=` | Decoded page, Files mode: the selected decoded record (dataset and record id) |
 | `?dataMode=` + `?dataRoot=` + `?dataStore=` + `?dataGroup=` + `?dataName=` (+ `?dataQ=`, `?dataField=`, `?dataStatus=`, `?dataFolder=`, `?dataTag=`, `?dataSort=`) | Decoded page mode (`files`, `sql`), export (`previous`, omitted for current), selected sources (repeated `dataStore`: `unity`, `game-files`, `loose`, `undecoded`, `decoded`), selected groups (repeated `dataGroup=<source>:<group>`), the selected store row, search, and the repeated decoded filters and order; build with `WebUI.dataPageUrl` / `dataPageUrlForRel` |
@@ -151,8 +152,11 @@ has had a chance to paint. Superseded requests cannot update the current load,
 and an earlier fade cannot hide a restarted loader.
 
 Gameplay orders its dataset tabs as characters, weapons, essences, equipment,
-items, enemies, combat stages and activities; only the selected dataset's filters are shown.
-Entering any Gameplay subpage loads the entity, item/building and combat-stage
+items, archives, enemies, combat stages and activities; only the selected dataset's filters are shown.
+Archives reads `data/lang/<LANG>/gameplay/archives/index.json` and its `archives/*.json`
+shards independently, with original text, categories, transcripts and source disclosures.
+It does not infer acquisition locations or unlock conditions, or validate images/audio.
+Entering other Gameplay subpages loads the entity, item/building and combat-stage
 indexes plus the activity count together, so every dataset tab shows its count
 without first opening it, including direct entry into Activities.
 Switching datasets reuses those indexes; language changes and page retries

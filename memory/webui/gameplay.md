@@ -17,11 +17,21 @@ and effect/attribute labels, with overflow truncated on the second line.
 
 The page also hosts the Gameplay-owned item, building and recipe catalogs
 through one shared dataset bar: Characters, Weapons, Essences, Equipment,
-Items, Enemies, Combat stages and Activities. Activities reads the last
+Items, Archives, Enemies, Combat stages and Activities. Activities reads the last
 Story/Text reference and Assets media publications through
 `webui/src/features/gameplay/activities/`; the shared tabs controller owns its
 routing and lifecycle. See [Activities](activities.md) for its evidence boundary. Items uses the complete Gameplay catalog and retains
 Gameplay AP recovery, use effects, action blackboards and chest rewards.
+
+PRTS archives are projected by `scripts/webui/gameplay/archives.py` through
+`build_gameplay --stage archives`. Exact `PrtsFirstLv` / `PrtsAllItem` joins
+retain group membership, `PrtsCategory` and `PrtsPage` labels, and `contentId`
+links to `RichContentTable` or `RadioTable`, localized with string keys from
+the selected `I18nTextTable_<LANG>`. The independent archive index and shards
+preserve table/row/field references, input hashes and missing joins;
+`?gameplayKind=archive#gameplay` searches and reads them without a Story build.
+Original wording and radio transcripts do not prove images, audio playback,
+acquisition locations, unlock conditions, or the truth of a narrator's claims.
 Role-specific equipment supplies absent from UsableItemChestTable use the exact
 ActivityCharTrial.showRewardId → RewardTable.itemBundles inclusion to link
 the supply item to the trial equipRewardId. Details show that shared equipment

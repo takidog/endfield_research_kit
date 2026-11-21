@@ -1,0 +1,40 @@
+#gameplay-archives-app { height:100%; min-height:0; color:var(--text); }
+.archives-layout { display:grid; grid-template-columns:minmax(260px,340px) minmax(0,1fr); height:100%; min-height:0; }
+.archives-sidebar { display:flex; flex-direction:column; min-height:0; background:var(--bg-2); border-right:1px solid var(--border); }
+.archives-filters { padding:16px; display:grid; gap:8px; }
+.archives-filters label { font-size:12px; color:var(--muted); }
+.archives-filters input,.archives-filters select { width:100%; box-sizing:border-box; min-height:36px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:5px; padding:7px 9px; font:inherit; }
+#archive-count { font-size:12px; color:var(--muted); margin:4px 0 0; }
+#archive-list { overflow:auto; min-height:0; }
+.archive-row { width:100%; display:flex; flex-direction:column; align-items:flex-start; gap:6px; padding:13px 16px; border:0; border-bottom:1px solid var(--border); background:transparent; color:var(--text); text-align:left; cursor:pointer; font:inherit; }
+.archive-row strong { font-size:13px; overflow-wrap:anywhere; }
+.archive-row span,.archive-meta,.archive-note { font-size:12px; color:var(--muted); }
+.archive-row:hover,.archive-row[aria-current=true] { background:var(--hover); }
+.archive-row[aria-current=true] strong { color:var(--accent-text); text-decoration:underline; text-underline-offset:4px; }
+#archive-detail { min-width:0; overflow:auto; padding:28px clamp(20px,4vw,60px) 64px; }
+#archive-detail>header,#archive-detail>section,#archive-detail>details,#archive-detail>.archive-note { max-width:75ch; }
+#archive-detail h2 { font-size:24px; margin:0 0 10px; }
+.archive-entry { margin-top:28px; padding-top:22px; border-top:1px solid var(--border); }
+.archive-entry h3 { font-size:17px; margin:0 0 20px; }
+.archive-entry h4 { font-size:15px; margin:20px 0; }
+.archive-text,.archive-description { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.9; margin:0 0 18px; }
+.archive-sources { margin-top:24px; font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+.archive-sources summary { cursor:pointer; padding:8px 0; }
+.archive-sources li { margin:6px 0; }
+.archive-sources a { color:var(--accent-text); text-underline-offset:3px; }
+.archive-sources pre { white-space:pre-wrap; }
+.archive-message { padding:20px; line-height:1.7; }
+#gameplay-archives-app :focus-visible { outline:2px solid var(--accent-text); outline-offset:2px; }
+@media(max-width:760px) {
+  #gameplay-archives-app { height:auto; }
+  .archives-layout { display:block; height:auto; }
+  .archives-sidebar { height:300px; border-right:0; border-bottom:1px solid var(--border); }
+  .archives-filters { grid-template-columns:minmax(0,1fr) minmax(105px,.55fr); gap:5px 12px; padding:10px 14px; }
+  .archives-filters label[for=archive-search] { grid-column:1; grid-row:1; }
+  #archive-search { grid-column:1; grid-row:2; }
+  .archives-filters label[for=archive-category] { grid-column:2; grid-row:1; }
+  #archive-category { grid-column:2; grid-row:2; }
+  #archive-count { grid-column:1/-1; }
+  #archive-detail { padding:20px 18px 48px; overflow:visible; }
+  #archive-detail h2 { font-size:21px; }
+}

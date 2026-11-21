@@ -39,9 +39,10 @@ from scripts.repo_paths import REPO_ROOT
 ROOT = REPO_ROOT
 WEBUI_DATA_ROOT = ROOT / "webui" / "data"
 
-STAGES = ("base", "items", "battle-stages", "projectiles", "skill-refs", "asset-refs", "combat", "audit")
+STAGES = ("base", "items", "archives", "battle-stages", "projectiles", "skill-refs", "asset-refs", "combat", "audit")
 
 STAGE_HELP = {
+    "archives": "PRTS archives, classifications and localized text (data/lang/<LANG>/gameplay/archives/).",
     "items": "Items, buildings and recipes (data/lang/<LANG>/gameplay/items/).",
     "base": "Gameplay base index (data/lang/<LANG>/gameplay/index.json).",
     "battle-stages": "Authored combat stages, modes, enemies and rewards (data/lang/<LANG>/gameplay/battle_stages.json).",
@@ -129,16 +130,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--export-root",
         type=Path,
-        help="Export root for items, battle-stages, skill-refs or --audit-scope full.",
+        help="Export root for items, archives, battle-stages, skill-refs or --audit-scope full.",
     )
     parser.add_argument("--game-root", type=Path, help="Selected Endfield_Data directory for battle-stages/skill-refs native proof.")
+    parser.add_argument("--archive-table-root", type=Path, help="Focused decoded Table directory for the archives stage.")
     parser.add_argument("--battle-stages-from-reference", action="store_true", help="Preview battle-stages from the last published Text/Gameplay data; no export reads.")
     args = parser.parse_args(argv)
     selected_stages = set(args.stage or STAGES)
     if args.battle_stages_from_reference and (selected_stages != {"battle-stages"} or args.export_root or args.game_root):
         parser.error("--battle-stages-from-reference requires only --stage battle-stages and no export/native path overrides")
-    if args.export_root is not None and not selected_stages.intersection({"items", "skill-refs", "battle-stages", "asset-refs"}) and args.audit_scope != "full":
-        parser.error("--export-root requires items, battle-stages, skill-refs, asset-refs or --audit-scope full")
+    if args.archive_table_root and selected_stages != {"archives"}:
+        parser.error("--archive-table-root requires only --stage archives")
+    if args.export_root is not None and not selected_stages.intersection({"items", "archives", "skill-refs", "battle-stages", "asset-refs"}) and args.audit_scope != "full":
+        parser.error("--export-root requires items, archives, battle-stages, skill-refs, asset-refs or --audit-scope full")
     if args.audit_scope != "active" and "audit" not in selected_stages:
         parser.error("--audit-scope requires the audit stage to be selected")
     if args.game_root is not None and not selected_stages.intersection({"skill-refs", "battle-stages"}):
@@ -149,6 +153,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def run_stage(stage: str, args: argparse.Namespace) -> int:
     """Run one stage in-process and return its exit code."""
     languages = list(args.languages)
+    if stage == "archives":
+        from scripts.webui.gameplay import archives
+        argv = ["--languages", *languages, "--default-language", args.default_language]
+        if args.export_root:
+            argv.extend(("--export-root", str(args.export_root)))
+        if args.archive_table_root:
+            argv.extend(("--table-root", str(args.archive_table_root)))
+        return int(archives.main(argv) or 0)
     if stage == "items":
         from scripts.webui.gameplay.items import build
         argv = ["--languages", *languages, "--default-language", args.default_language]
@@ -216,7 +228,7 @@ def run_stage(stage: str, args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if not args.battle_stages_from_reference:
+    if not args.battle_stages_from_reference and not args.archive_table_root:
         require_export_layout(args.export_root)
     # Preserve dependency order regardless of the order flags were given.
     selected = [stage for stage in STAGES if not args.stage or stage in args.stage]

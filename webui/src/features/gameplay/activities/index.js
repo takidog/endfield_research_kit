@@ -55,6 +55,9 @@
 
   function writeUrl() {
     const url = new URL(location.href);
+    // Locale/filter initialization can notify while this catalog is hidden.
+    // It must not replace the selected dataset's deep link.
+    if (document.body.dataset.activeView !== 'gameplay' || url.searchParams.get('gameplayKind') !== 'activity') return;
     url.hash = 'gameplay';
     url.searchParams.set('gameplayKind', 'activity');
     url.searchParams.delete('activityTable');

@@ -261,7 +261,7 @@ def build_tasks(options: BuildOptions) -> dict[str, TaskSpec]:
         "gameplay",
         (module(
             "scripts.webui.gameplay.build_gameplay",
-            "--stage", "base", "--stage", "items", "--stage", "battle-stages", "--stage", "audit", "--languages", "CN", "--default-language", "CN",
+            "--stage", "base", "--stage", "items", "--stage", "archives", "--stage", "battle-stages", "--stage", "audit", "--languages", "CN", "--default-language", "CN",
         ),),
         after=("story",),
         reads=of(("table",)),
